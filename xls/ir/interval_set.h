@@ -98,7 +98,7 @@ class IntervalSet {
 
   std::vector<Interval> Intervals() && {
     CHECK(is_normalized_);
-    return intervals_;
+    return std::move(intervals_);
   }
 
   class SignedIntervalIterator {
@@ -246,18 +246,27 @@ class IntervalSet {
     return bit_count_;
   }
 
+  // Reserve space for at least `size` intervals.
+  void Reserve(size_t size) { intervals_.reserve(size); }
+
   // Add an interval to this interval set.
   void AddInterval(const Interval& interval) {
-    is_normalized_ = false;
     CHECK_EQ(BitCount(), interval.BitCount());
-    intervals_.push_back(interval);
+    if (!is_normalized_) {
+      intervals_.push_back(interval);
+      return;
+    }
+    AddIntervalToNormalized(interval);
   }
 
   // Move-version of `AddInterval`.
   void AddInterval(Interval&& interval) {
-    is_normalized_ = false;
     CHECK_EQ(BitCount(), interval.BitCount());
-    intervals_.push_back(std::move(interval));
+    if (!is_normalized_) {
+      intervals_.push_back(std::move(interval));
+      return;
+    }
+    AddIntervalToNormalized(std::move(interval));
   }
 
   // Modify the set of intervals in this to be exactly the given set.
@@ -425,7 +434,20 @@ class IntervalSet {
               std::vector<Interval> intervals)
       : is_normalized_(is_normalized),
         bit_count_(bit_count),
-        intervals_(intervals) {}
+        intervals_(std::move(intervals)) {}
+
+  // Appends `interval` while `is_normalized_` is true, preserving
+  // normalization (including in-place tail merging for ordered abutting or
+  // overlapping intervals) when possible and clearing `is_normalized_`
+  // otherwise.
+  void AddIntervalToNormalized(const Interval& interval) {
+    AddIntervalToNormalizedImpl(interval);
+  }
+  void AddIntervalToNormalized(Interval&& interval) {
+    AddIntervalToNormalizedImpl(std::move(interval));
+  }
+  template <typename IntervalT>
+  void AddIntervalToNormalizedImpl(IntervalT&& interval);
 
   bool is_normalized_;
   int64_t bit_count_;
