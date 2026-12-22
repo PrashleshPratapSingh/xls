@@ -11,4 +11,4 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: bazel test --jobs=3 --test_output=errors --keep_going //xls/dslx/frontend:scanner_test //xls/dslx/frontend:parser_test //xls/dslx/fmt:ast_fmt_test
+      - run: bazel test --jobs=3 --test_output=errors --keep_going //xls/dslx/frontend:scanner_test //xls/dslx/frontend:parser_test //xls/dslx/fmt:ast_fmt_test //xls/dslx:strip_comments_main_test //xls/dslx:highlight_main_test

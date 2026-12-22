@@ -98,6 +98,12 @@ Pos GetNodeStartPos(const AstNode* node) {
   return start.value_or(Pos(Fileno(0), 0, 0));
 }
 
+// Line comment spans include their newline. Block comments end at the
+// closing delimiter, so the following line is still adjacent.
+int64_t LineAfterComment(const Span& span) {
+  return span.limit().lineno() + (span.limit().colno() == 0 ? 0 : 1);
+}
+
 }  // namespace
 
 // Note: if a comment doc is emitted (i.e. return value has_value()) it does not
@@ -133,8 +139,7 @@ std::optional<DocRef> Formatter::FormatCommentsBetween(
 
     if (i > 0) {
       const CommentData& previous = *items[i - 1];
-      const int64_t next_line =
-          previous.span.limit().lineno() + (previous.is_block ? 1 : 0);
+      const int64_t next_line = LineAfterComment(previous.span);
       const int64_t line = comment_data->span.start().lineno();
       if (previous.is_block || comment_data->is_block || line > next_line) {
         if (!running_comment.empty()) {
@@ -1521,9 +1526,7 @@ DocRef Formatter::FormatMatch(const Match& n) {
 
       // If the comment abuts the member we don't put a newline in
       // between, we assume the comment is associated with the member.
-      if (member_start.lineno() >
-          last_comment_span->limit().lineno() +
-              (last_comment_span->limit().colno() != 0)) {
+      if (member_start.lineno() > LineAfterComment(*last_comment_span)) {
         nested.push_back(arena_.hard_line());
       }
     }
@@ -2943,9 +2946,7 @@ void Formatter::FormatStructMembers(const StructDefBase& n,
 
       // If the comment abuts the member we don't put a newline in
       // between, we assume the comment is associated with the member.
-      if (member_start.lineno() >
-          last_comment_span->limit().lineno() +
-              (last_comment_span->limit().colno() != 0)) {
+      if (member_start.lineno() > LineAfterComment(*last_comment_span)) {
         body_pieces.push_back(arena_.hard_line());
       }
     }
@@ -3171,9 +3172,7 @@ DocRef Formatter::FormatEnumDef(const EnumDef& n) {
 
       // If the comment abuts the member we don't put a newline in
       // between, we assume the comment is associated with the member.
-      if (member_start.lineno() >
-          last_comment_span->limit().lineno() +
-              (last_comment_span->limit().colno() != 0)) {
+      if (member_start.lineno() > LineAfterComment(*last_comment_span)) {
         nested.push_back(arena_.hard_line());
       }
     }
@@ -3270,9 +3269,7 @@ void Formatter::FormatSumStructMembers(
             last_member_pos, member_start, &last_comment_span)) {
       body_pieces.push_back(comments_doc.value());
       body_pieces.push_back(arena_.hard_line());
-      if (member_start.lineno() >
-          last_comment_span->limit().lineno() +
-              (last_comment_span->limit().colno() != 0)) {
+      if (member_start.lineno() > LineAfterComment(*last_comment_span)) {
         body_pieces.push_back(arena_.hard_line());
       }
     }
@@ -3427,8 +3424,8 @@ DocRef Formatter::FormatSumDef(const SumDef& n) {
             last_variant_pos, variant->span().start(), &last_comment_span)) {
       nested.push_back(comments_doc.value());
       nested.push_back(arena_.hard_line());
-      if (last_comment_span->limit().lineno() !=
-          variant->span().start().lineno()) {
+      if (variant->span().start().lineno() >
+          LineAfterComment(*last_comment_span)) {
         nested.push_back(arena_.hard_line());
       }
     }
@@ -3871,7 +3868,7 @@ absl::StatusOr<DocRef> Formatter::FormatModule(const Module& n) {
         pieces.push_back(comments_doc.value());
         pieces.push_back(arena_.hard_line());
         if (last_comment_span.has_value() &&
-            span->start().lineno() > last_comment_span->limit().lineno()) {
+            span->start().lineno() > LineAfterComment(*last_comment_span)) {
           pieces.push_back(arena_.hard_line());
         }
       }
@@ -3994,9 +3991,7 @@ absl::StatusOr<DocRef> Formatter::FormatModule(const Module& n) {
 
       // If the comment abuts the module member we don't put a newline in
       // between, we assume the comment is associated with the member.
-      if (member_start.lineno() >
-          last_comment_span->limit().lineno() +
-              (last_comment_span->limit().colno() != 0)) {
+      if (member_start.lineno() > LineAfterComment(*last_comment_span)) {
         pieces.push_back(arena_.hard_line());
       }
     }
