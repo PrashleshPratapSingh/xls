@@ -1,0 +1,14 @@
+name: DSLX tests
+on:
+  push:
+    branches: [verify-dslx-683]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bazel test --jobs=3 --test_output=errors --keep_going //xls/dslx/frontend:scanner_test //xls/dslx/frontend:parser_test //xls/dslx/fmt:ast_fmt_test

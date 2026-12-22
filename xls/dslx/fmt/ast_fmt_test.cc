@@ -1701,6 +1701,20 @@ class ModuleFmtTest : public testing::Test {
   FileTable file_table_;
 };
 
+TEST_F(ModuleFmtTest, BlockComments) {
+  const std::string expected =
+      "/* first */ /* second */\n"
+      "/* multi\n   /* nested */ line */\n"
+      "// last\n"
+      "const X = u32:1;  /* trailing */\n";
+  DoFmt("/* first *//* second */\n"
+        "/* multi\n   /* nested */ line */\n"
+        "// last\n"
+        "const X=u32:1;/* trailing */\n",
+        expected);
+  DoFmt(expected);
+}
+
 // See https://github.com/google/xls/issues/1617
 TEST_F(ModuleFmtTest, OverlongTernary) {
   DoFmt(R"(type TypeTTTTTTTTTTTTTTTTT = u32;
