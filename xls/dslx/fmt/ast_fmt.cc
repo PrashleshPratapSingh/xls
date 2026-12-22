@@ -126,32 +126,35 @@ std::optional<DocRef> Formatter::FormatCommentsBetween(
   std::vector<const CommentData*> items = comments_.GetUnplacedComments(span);
   VLOG(3) << "Found " << items.size() << " comment data items";
 
-  std::optional<Span> previous_comment_span;
   std::string running_comment = "";
   for (size_t i = 0; i < items.size(); ++i) {
     const CommentData* comment_data = items[i];
     comments_.PlaceComment(comment_data);
 
-    // If the previous comment line and this comment line are not abutted
-    // (i.e. not contiguous lines with comments), we flush running_comment.
-    if (previous_comment_span.has_value() &&
-        previous_comment_span->start().lineno() + 1 !=
-            comment_data->span.start().lineno()) {
-      VLOG(3) << "previous block, last comment span: "
-              << previous_comment_span.value().ToString(file_table)
-              << " new block, first comment span: "
-              << comment_data->span.ToString(file_table)
-              << " -- flushing previous block, inserting hard line";
-      pieces.push_back(arena_.MakePrefixedReflow("//", running_comment));
-      pieces.push_back(arena_.hard_line());
-      pieces.push_back(arena_.hard_line());
-
-      running_comment = "";
+    if (i > 0) {
+      const CommentData& previous = *items[i - 1];
+      const int64_t next_line =
+          previous.span.limit().lineno() + (previous.is_block ? 1 : 0);
+      const int64_t line = comment_data->span.start().lineno();
+      if (previous.is_block || comment_data->is_block || line > next_line) {
+        if (!running_comment.empty()) {
+          pieces.push_back(arena_.MakePrefixedReflow("//", running_comment));
+          running_comment.clear();
+        }
+        pieces.push_back(line < next_line ? arena_.space()
+                                          : arena_.hard_line());
+        if (line > next_line) {
+          pieces.push_back(arena_.hard_line());
+        }
+      }
     }
 
-    running_comment += comment_data->text;
+    if (comment_data->is_block) {
+      pieces.push_back(arena_.MakeText(comment_data->text));
+    } else {
+      running_comment += comment_data->text;
+    }
 
-    previous_comment_span = comment_data->span;
     if (last_comment_span != nullptr) {
       *last_comment_span = comment_data->span;
     }
@@ -926,7 +929,10 @@ DocRef Formatter::FormatBinop(const Binop& n) {
 // just use an absurdly large number (int32_t max).
 Pos AdjustCommentLimit(const Span& comment_span, DocArena& arena_,
                        DocRef comment_doc) {
-  CHECK_EQ(comment_span.limit().colno(), 0);
+  // Block comments can end before another token on the same line.
+  if (comment_span.limit().colno() != 0) {
+    return comment_span.limit();
+  }
   CHECK_GT(comment_span.limit().lineno(), 0);
   return Pos(comment_span.start().fileno(), comment_span.limit().lineno() - 1,
              std::numeric_limits<int32_t>::max());
@@ -1515,7 +1521,9 @@ DocRef Formatter::FormatMatch(const Match& n) {
 
       // If the comment abuts the member we don't put a newline in
       // between, we assume the comment is associated with the member.
-      if (last_comment_span->limit().lineno() != member_start.lineno()) {
+      if (member_start.lineno() >
+          last_comment_span->limit().lineno() +
+              (last_comment_span->limit().colno() != 0)) {
         nested.push_back(arena_.hard_line());
       }
     }
@@ -2935,7 +2943,9 @@ void Formatter::FormatStructMembers(const StructDefBase& n,
 
       // If the comment abuts the member we don't put a newline in
       // between, we assume the comment is associated with the member.
-      if (last_comment_span->limit().lineno() != member_start.lineno()) {
+      if (member_start.lineno() >
+          last_comment_span->limit().lineno() +
+              (last_comment_span->limit().colno() != 0)) {
         body_pieces.push_back(arena_.hard_line());
       }
     }
@@ -3161,7 +3171,9 @@ DocRef Formatter::FormatEnumDef(const EnumDef& n) {
 
       // If the comment abuts the member we don't put a newline in
       // between, we assume the comment is associated with the member.
-      if (last_comment_span->limit().lineno() != member_start.lineno()) {
+      if (member_start.lineno() >
+          last_comment_span->limit().lineno() +
+              (last_comment_span->limit().colno() != 0)) {
         nested.push_back(arena_.hard_line());
       }
     }
@@ -3258,7 +3270,9 @@ void Formatter::FormatSumStructMembers(
             last_member_pos, member_start, &last_comment_span)) {
       body_pieces.push_back(comments_doc.value());
       body_pieces.push_back(arena_.hard_line());
-      if (last_comment_span->limit().lineno() != member_start.lineno()) {
+      if (member_start.lineno() >
+          last_comment_span->limit().lineno() +
+              (last_comment_span->limit().colno() != 0)) {
         body_pieces.push_back(arena_.hard_line());
       }
     }
@@ -3980,7 +3994,9 @@ absl::StatusOr<DocRef> Formatter::FormatModule(const Module& n) {
 
       // If the comment abuts the module member we don't put a newline in
       // between, we assume the comment is associated with the member.
-      if (last_comment_span->limit().lineno() != member_start.lineno()) {
+      if (member_start.lineno() >
+          last_comment_span->limit().lineno() +
+              (last_comment_span->limit().colno() != 0)) {
         pieces.push_back(arena_.hard_line());
       }
     }

@@ -31,22 +31,23 @@ namespace xls::dslx {
 // TODO: davidplass - Write tests for this class/file.
 /* static */ Comments Comments::Create(absl::Span<const CommentData> comments) {
   std::optional<Pos> last_data_limit;
-  absl::flat_hash_map<int64_t, CommentData> line_to_comment;
+  absl::flat_hash_map<int64_t, std::vector<CommentData>> line_to_comments;
   for (const CommentData& cd : comments) {
     VLOG(3) << "comment on line: " << cd.span.start().lineno();
-    // Note: we don't have multi-line comments for now, so we just note the
-    // start line number for the comment.
-    line_to_comment[cd.span.start().lineno()] = cd;
+    line_to_comments[cd.span.start().lineno()].push_back(cd);
     if (last_data_limit.has_value()) {
       last_data_limit = std::max(cd.span.limit(), last_data_limit.value());
     } else {
       last_data_limit = cd.span.limit();
     }
   }
-  return Comments{std::move(line_to_comment), last_data_limit};
+  return Comments{std::move(line_to_comments), last_data_limit};
 }
 
 static bool InRange(const Span& node_span, const CommentData& comment) {
+  if (comment.is_block) {
+    return node_span.Contains(comment.span);
+  }
   // For multiline comments, consider in range if the comment start is within
   // the node span. Since all comments end on the line below the comment,
   // multiline comments have > 1 line between the start and end.
@@ -59,10 +60,11 @@ static bool InRange(const Span& node_span, const CommentData& comment) {
 bool Comments::HasComments(const Span& in_span) const {
   for (int64_t i = in_span.start().lineno(); i <= in_span.limit().lineno();
        ++i) {
-    if (auto it = line_to_comment_.find(i); it != line_to_comment_.end()) {
-      const CommentData& cd = it->second;
-      if (InRange(in_span, cd)) {
-        return true;
+    if (auto it = line_to_comments_.find(i); it != line_to_comments_.end()) {
+      for (const CommentData& cd : it->second) {
+        if (InRange(in_span, cd)) {
+          return true;
+        }
       }
     }
   }
@@ -78,14 +80,15 @@ std::vector<const CommentData*> Comments::GetComments(
        last_data_limit_.has_value() && i <= node_span.limit().lineno() &&
        i <= last_data_limit_->lineno();
        ++i) {
-    if (auto it = line_to_comment_.find(i); it != line_to_comment_.end()) {
+    if (auto it = line_to_comments_.find(i); it != line_to_comments_.end()) {
       // Check that the comment is properly contained within the given
       // "node_span" we were targeting. E.g. the user might be requesting a
       // subspan of a line, we don't want to give a comment that came
       // afterwards.
-      const CommentData& cd = it->second;
-      if (InRange(node_span, cd)) {
-        results.push_back(&cd);
+      for (const CommentData& cd : it->second) {
+        if (InRange(node_span, cd)) {
+          results.push_back(&cd);
+        }
       }
     }
   }
@@ -107,15 +110,10 @@ std::vector<const CommentData*> Comments::GetUnplacedComments(
 void Comments::RemoveComments(const Span& node_span) {
   for (int64_t i = node_span.start().lineno(); i <= node_span.limit().lineno();
        ++i) {
-    if (auto it = line_to_comment_.find(i); it != line_to_comment_.end()) {
-      // Check that the comment is properly contained within the given
-      // "node_span" we were targeting. E.g. the user might be requesting a
-      // subspan of a line, we don't want to give a comment that came
-      // afterwards.
-      const CommentData& cd = it->second;
-      if (InRange(node_span, cd)) {
-        line_to_comment_.erase(it);
-      }
+    if (auto it = line_to_comments_.find(i); it != line_to_comments_.end()) {
+      std::erase_if(it->second, [&](const CommentData& cd) {
+        return InRange(node_span, cd);
+      });
     }
   }
 }

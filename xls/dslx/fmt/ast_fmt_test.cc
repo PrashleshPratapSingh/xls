@@ -1707,11 +1707,12 @@ TEST_F(ModuleFmtTest, BlockComments) {
       "/* multi\n   /* nested */ line */\n"
       "// last\n"
       "const X = u32:1;  /* trailing */\n";
-  DoFmt("/* first *//* second */\n"
-        "/* multi\n   /* nested */ line */\n"
-        "// last\n"
-        "const X=u32:1;/* trailing */\n",
-        expected);
+  DoFmt(
+      "/* first *//* second */\n"
+      "/* multi\n   /* nested */ line */\n"
+      "// last\n"
+      "const X=u32:1;/* trailing */\n",
+      expected);
   DoFmt(expected);
 }
 
