@@ -1701,6 +1701,24 @@ class ModuleFmtTest : public testing::Test {
   FileTable file_table_;
 };
 
+TEST_F(ModuleFmtTest, BlockCommentsAfterMatchArms) {
+  const std::string expected = R"(fn f(b: bool) -> u32 {
+    match b {
+        true => u32:1,  /* first
+            continued */
+        _ => u32:0,  /* last
+            continued */
+    }
+}
+)";
+  DoFmt(expected);
+}
+
+TEST_F(ModuleFmtTest, BlockCommentAfterSecondMember) {
+  DoFmt("const X=u32:1; const Y=u32:2; /* second */\n",
+        "const X = u32:1;\n\nconst Y = u32:2;  /* second */\n");
+}
+
 TEST_F(ModuleFmtTest, BlockCommentInFunction) {
   const std::string expected =
       "fn f(x: u32) -> u32 {\n"

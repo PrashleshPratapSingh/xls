@@ -45,16 +45,13 @@ namespace xls::dslx {
 }
 
 static bool InRange(const Span& node_span, const CommentData& comment) {
-  if (comment.is_block) {
-    return node_span.Contains(comment.span);
+  // An inline lookup stops at the next line. Keep the entire comment with
+  // its opening delimiter, even if it continues beyond the lookup range.
+  if (comment.is_block ||
+      comment.span.limit().lineno() > comment.span.start().lineno() + 1) {
+    return node_span.Contains(comment.span.start());
   }
-  // For multiline comments, consider in range if the comment start is within
-  // the node span. Since all comments end on the line below the comment,
-  // multiline comments have > 1 line between the start and end.
-  bool overlapping_multiline =
-      (comment.span.limit().lineno() - 1 > comment.span.start().lineno()) &&
-      node_span.Contains(comment.span.start());
-  return overlapping_multiline || node_span.Contains(comment.span);
+  return node_span.Contains(comment.span);
 }
 
 bool Comments::HasComments(const Span& in_span) const {
