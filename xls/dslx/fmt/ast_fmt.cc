@@ -4122,12 +4122,10 @@ absl::StatusOr<std::string> AutoFmt(VirtualizableFilesystem& vfs,
 // Note that some of these transforms are overly conservative/aggressive to
 // avoid false positives.
 static std::string FilterForOpportunisticComparison(std::string_view input) {
-  return absl::StrReplaceAll(input, {
-                                        {"\n", ""},
-                                        {" ", ""},
-                                        {",", ""},
-                                        {"//", ""},
-                                    });
+  // Match the closing delimiter before looking for line comment prefixes.
+  // Otherwise the two slashes between adjacent blocks look like a "//".
+  return absl::StrReplaceAll(
+      input, {{"\n", ""}, {" ", ""}, {",", ""}, {"*/", "*/"}, {"//", ""}});
 }
 
 std::optional<AutoFmtPostconditionViolation>
