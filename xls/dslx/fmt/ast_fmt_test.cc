@@ -2526,7 +2526,6 @@ fn my_function() -> u32 {
 u32:3
 }
 // dslx-fmt::on
-
 }
 )");
 }
@@ -2541,8 +2540,52 @@ impl MyStruct {
 // Do something important.
 u32:3
 // dslx-fmt::on
-
     }
+}
+)");
+}
+
+TEST_F(ModuleFmtTest, ImplWithMultipleDisabledFmtMembers) {
+  DoFmt(
+      R"(struct MyStruct {}
+
+impl MyStruct {
+    // dslx-fmt::off
+fn first() -> u32 { u32:1 }
+fn second() -> u32 { u32:2 }
+// dslx-fmt::on
+}
+)");
+}
+
+TEST_F(ModuleFmtTest, ImplWithDisabledFmtThenBlankLineAndTrailingComment) {
+  DoFmt(
+      R"(struct MyStruct {}
+
+impl MyStruct {
+    // dslx-fmt::off
+const A = u32:1;
+// dslx-fmt::on
+
+    // trailing comment after blank line
+}
+)");
+}
+
+TEST_F(ModuleFmtTest, ImplWithDisabledFmtThenComment) {
+  DoFmt(
+      R"(struct MyStruct {}
+
+impl MyStruct {
+    // dslx-fmt::off
+const A = u32:1;
+// dslx-fmt::on
+    // comment before next member
+    const B = u32:2;
+    // dslx-fmt::off
+const C = u32:3;
+// dslx-fmt::on
+    // trailing comment before close brace
 }
 )");
 }
@@ -3555,6 +3598,64 @@ fn f(input_float: float32::F32) -> float32::F32 {
 )");
 }
 
+// Regression test for https://github.com/google/xls/issues/2302
+TEST_F(ModuleFmtTest, SingleStatementBracedBlockInMatchArm) {
+  const std::string_view kWant = R"(import float32;
+
+fn foo(src: float32::F32) -> u32 {
+    let long_name_long_name_long_name_long_name_long_name_long_name_long_name = true;
+    match float32::tag(src) {
+        float32::FloatTag::NAN => { u32:0 },
+        float32::FloatTag::NORMAL => {
+            if long_name_long_name_long_name_long_name_long_name_long_name_long_name {
+                u32:0
+            } else {
+                u32:0
+            }
+        },
+    }
+}
+)";
+  DoFmt(std::string(kWant));
+  DoFmt(R"(import float32;
+
+fn foo(src: float32::F32) -> u32 {
+    let long_name_long_name_long_name_long_name_long_name_long_name_long_name = true;
+    match float32::tag(src) {
+        float32::FloatTag::NAN => { u32:0 },
+        float32::FloatTag::NORMAL => {
+            if long_name_long_name_long_name_long_name_long_name_long_name_long_name {
+                u32:0
+            } else {
+                u32:0
+            }
+            },
+    }
+}
+)",
+        kWant);
+}
+
+TEST_F(ModuleFmtTest, SingleStatementBracedBlockStandaloneAndLet) {
+  DoFmt(R"(fn foo(cond: bool) -> u32 {
+    let x = {
+        for (i, acc): (u32, u32) in u32:0..u32:4 {
+            acc + i
+        }(u32:0)
+    };
+    {
+        if cond {
+            x
+        } else if x > u32:0 {
+            u32:1
+        } else {
+            u32:0
+        }
+    }
+}
+)");
+}
+
 TEST_F(ModuleFmtTest, ProcCallFarRhs) {
   DoFmt(
       R"(struct DelayState {}
@@ -3976,8 +4077,96 @@ let x =
          (x ,   y)
 
           // dslx-fmt::on
+}
+)");
+}
+
+TEST_F(ModuleFmtTest, FnBodyWithFmtDisabledBeforeCloseBrace) {
+  const std::string kExpected = R"(fn f() -> u32 {
+    // dslx-fmt::off
+    u32:1
+    // dslx-fmt::on
+}
+)";
+  DoFmt(kExpected);
+  DoFmt(R"(fn f() -> u32 {
+    // dslx-fmt::off
+    u32:1
+    // dslx-fmt::on
 
 }
+)",
+        kExpected);
+}
+
+TEST_F(ModuleFmtTest, NestedBlockWithFmtDisabledBeforeCloseBrace) {
+  DoFmt(R"(fn f() -> u32 {
+    let x = {
+        // dslx-fmt::off
+        u32:1
+        // dslx-fmt::on
+    };
+    x
+}
+)");
+}
+
+TEST_F(ModuleFmtTest, ConditionalAndForWithFmtDisabledBeforeCloseBrace) {
+  DoFmt(R"(fn f(c: bool) -> u32 {
+    let x = if c {
+        // dslx-fmt::off
+        u32:1
+        // dslx-fmt::on
+    } else {
+        // dslx-fmt::off
+        u32:2
+        // dslx-fmt::on
+    };
+    for (i, acc): (u32, u32) in u32:0..u32:4 {
+        // dslx-fmt::off
+        acc + i
+        // dslx-fmt::on
+    }(x)
+}
+)");
+}
+
+TEST_F(ModuleFmtTest, FmtDisabledFollowedByStatementAndComment) {
+  DoFmt(R"(fn f() -> u32 {
+    // dslx-fmt::off
+    let x = u32:1;
+    // dslx-fmt::on
+    // comment immediately after on
+    let y = x + u32:1;
+    // dslx-fmt::off
+    let z = y + u32:1;
+    // dslx-fmt::on
+    let w = z + u32:1;
+    // dslx-fmt::off
+    let k = w + u32:1;
+    // dslx-fmt::on
+
+    // comment after blank line
+    k
+}
+)");
+}
+
+TEST_F(ModuleFmtTest, FnBodyWithFmtDisabledThenTrailingComment) {
+  DoFmt(R"(fn f() -> u32 {
+    // dslx-fmt::off
+    u32:1
+    // dslx-fmt::on
+    // trailing comment before close brace
+}
+)");
+}
+
+TEST_F(ModuleFmtTest, TopLevelFmtDisabledThenTrailingComment) {
+  DoFmt(R"(// dslx-fmt::off
+const X = u32:1;
+// dslx-fmt::on
+// trailing comment at EOF
 )");
 }
 
@@ -4897,6 +5086,36 @@ fn f(a: u32, b: u32, c: u32, d: u32) -> u32 {
             field_d: d + u32:4000,
         }).to_bits<u32:128>()
 }
+)");
+}
+
+TEST_F(ModuleFmtTest, TabulateAttributeWithRowMdFnAndHeaders) {
+  DoFmt(R"(#[tabulate(row_md_fn=row_md_for_add, headers="A | B | Sum")]
+pub fn add(a: u3, b: u3) -> u3 {
+    a + b
+}
+
+fn row_md_for_add(args: AddArgs, result: u3) { emit_cells!(args.a, args.b, result); }
+)");
+}
+
+TEST_F(ModuleFmtTest, StructImmediatelyBeforeTabulateWithRowMdFn) {
+  DoFmt(R"(struct Foo { x: u3 }
+#[tabulate(row_md_fn=row_md_for_add)]
+pub fn add(a: u3, b: u3) -> u3 {
+    a + b
+}
+
+fn row_md_for_add(args: AddArgs, result: u3) { emit_cells!(args.a, args.b, result); }
+)",
+        R"(struct Foo { x: u3 }
+
+#[tabulate(row_md_fn=row_md_for_add)]
+pub fn add(a: u3, b: u3) -> u3 {
+    a + b
+}
+
+fn row_md_for_add(args: AddArgs, result: u3) { emit_cells!(args.a, args.b, result); }
 )");
 }
 

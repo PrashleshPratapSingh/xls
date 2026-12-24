@@ -21,6 +21,7 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -195,6 +196,15 @@ void BinaryDecisionDiagram::DynamicIteCache::Insert(BddNodeIndex cond,
         .result = result,
     };
   }
+}
+
+void BinaryDecisionDiagram::DieInvalidNodeIndex(BddNodeIndex node_index) const {
+  LOG(FATAL) << "Bad BDD node index " << node_index
+             << " (nodes_.size() = " << nodes_.size() << ")";
+}
+
+void BinaryDecisionDiagram::DieFreeNode(BddNodeIndex node_index) const {
+  LOG(FATAL) << "Got a free list index at " << node_index;
 }
 
 void BinaryDecisionDiagram::DynamicIteCache::GarbageCollect(

@@ -979,6 +979,7 @@ cc_library(
         "//xls/dslx/type_system:type_info",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/strings",
+        "@abseil-cpp//absl/strings:str_format",
     ],
 )
 
@@ -1153,6 +1154,7 @@ cc_test(
         "//xls/dslx/frontend:bindings",
         "//xls/dslx/frontend:module",
         "//xls/dslx/frontend:pos",
+        "//xls/dslx/type_system:type_info",
         "//xls/dslx/type_system:typecheck_test_utils",
         "@abseil-cpp//absl/container:flat_hash_map",
         "@abseil-cpp//absl/status",
